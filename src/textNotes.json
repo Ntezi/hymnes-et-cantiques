@@ -22,5 +22,11 @@
     "220": "checkText",
     "250": "checkText",
     "257": "checkText"
+  },
+  "hymnes-de": {
+    "162": "versesMixed"
+  },
+  "hymnes-sw": {
+    "122": "checkText"
   }
 }

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read = (name) => JSON.parse(fs.readFileSync(new URL(`../../src/${name}`, import.meta.url), 'utf8'));
 const notes = read('textNotes.json');
 const KINDS = ['missingVerse', 'versesMixed', 'checkText'];
-const FILES = { 'hymnes-ee': 'songs_ee.json', 'hymnes-rw': 'songs.json', 'hymnes-fr': 'songs_fr.json', 'hymnes-en': 'songs_en.json' };
+const FILES = { 'hymnes-ee': 'songs_ee.json', 'hymnes-rw': 'songs.json', 'hymnes-fr': 'songs_fr.json', 'hymnes-en': 'songs_en.json', 'hymnes-de': 'songs_de.json', 'hymnes-sw': 'songs_sw.json' };
 const i18nSource = fs.readFileSync(new URL('../../src/i18n.ts', import.meta.url), 'utf8');
 
 for (const [collectionId, byNumber] of Object.entries(notes)) {
@@ -16,8 +16,8 @@ for (const [collectionId, byNumber] of Object.entries(notes)) {
 		assert.ok(KINDS.includes(kind), `${collectionId}:${number} has unknown kind ${kind}`);
 	}
 }
-// every kind is translated in each of the four UI languages
+// every kind is translated in each of the six UI languages
 for (const kind of KINDS) {
-	assert.equal(i18nSource.split(`${kind}: `).length - 1, 4, `${kind} must exist in en, fr, rw and ee`);
+	assert.equal(i18nSource.split(`${kind}: `).length - 1, 6, `${kind} must exist in en, fr, rw, ee, de and sw`);
 }
 console.log('textNotes tests passed');
