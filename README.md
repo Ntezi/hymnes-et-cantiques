@@ -32,9 +32,15 @@ German translation of all 271 hymns. Regenerate it with `node scripts/fetch-hec-
 the French/English files and the cross-language map). Karaoke timing is not generated for German yet (no
 `lyricTiming_de.json`), so German hymns show plain lyrics.
 
+The Swahili (Kiswahili) edition, `src/songs_sw.json` (collection `hymnes-sw`, language `sw`), is the Swahili of
+East Africa translation from Biblafrique (the "paroles seules" page; titles from the index page). The source page has
+lyrics for 234 of the 271 hymns; 36 hymns are empty there and hymn 104 repeats hymn 105's words on the page. These 37 (51-55, 58, 59, 66, 68, 69, 71, 73, 74, 77, 79, 82, 84, 86-88, 90, 93,
+95, 104, 171, 191-193, 196, 197, 199, 205, 207, 209, 210, 257, 258) are empty there and are not in the app until their text
+is typed in. Hymn 122's words run together on the source (flagged with a 'check text' note); titles of 111 and 130 are corrected in the script. `fetch-hec-translations.mjs` regenerates it. No karaoke timing yet (plain lyrics).
+
 Hymns sung to the same melody are linked on the song screen (the "Same melody" action and the
 "Same Tone / Melody" section). The hymnal groups live in `src/melodyGroups.json`; the numbering is
-shared by the Kinyarwanda, French, English, Ewe and German editions, so each group applies to every collection.
+shared by the Kinyarwanda, French, English, Ewe, German and Swahili editions, so each group applies to every collection.
 Users can add or remove links on their device; only their changes are stored, so the groups file can
 be corrected in a later release without losing them.
 
@@ -69,3 +75,15 @@ To set up the application on your local machine, follow these steps:
 
 ## EAS Build
 `eas build --profile preview`
+
+## Scores
+
+The "Notes" (sheet music) view shows per-hymn page images for three editions: `fr`, `rw` (Kinyarwanda), `sw` (Swahili, East Africa). Sources are the A5 PDFs published by Cantiquest (`cantiquest.org/HeC.htm`, prefers the `-avecMusique` file) and Biblafrique (`biblafrique.org/Kinyarwanda`, `biblafrique.org/Swahili_est`).
+
+```
+python3 -m venv /tmp/venv && /tmp/venv/bin/pip install pymupdf
+/tmp/venv/bin/python -I scripts/scores/build-scores.py --pdf-dir /tmp/scores-pdf   # all sets
+# options: --sets rw,fr,sw  --width 1000  --quality 72  --only 1,2,203
+```
+
+Output: `web/scores/<set>/NNN-P.jpg` (grayscale, 1000 px wide, JPEG q72; NNN = zero-padded hymn number, P = page from 1) and `src/scoresManifest.json` (`baseUrl` + page count per hymn per set). Expo web copies `web/` into `web-build/`, so Firebase serves `/scores/<set>/NNN-P.jpg` (cached one year, see `firebase.json`). Downloads are cached in `--pdf-dir`; PDFs are untrusted input, so use an isolated venv and `python -I`.

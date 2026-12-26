@@ -12,6 +12,7 @@ const TITLES = [
 	'Choose your language',
 	'Tia wò gbe',
 	'Sprache wählen',
+	'Chagua lugha',
 ];
 
 const OPTIONS: { code: UiLanguageCode; label: string }[] = [
@@ -20,9 +21,10 @@ const OPTIONS: { code: UiLanguageCode; label: string }[] = [
 	{ code: 'en', label: 'English' },
 	{ code: 'ee', label: 'Eʋegbe' },
 	{ code: 'de', label: 'Deutsch' },
+	{ code: 'sw', label: 'Kiswahili' },
 ];
 
-const CONTINUE_LABEL = 'Komeza · Continuer · Continue · Yi ŋgɔ · Weiter';
+const CONTINUE_LABEL = 'Komeza · Continuer · Continue · Yi ŋgɔ · Weiter · Endelea';
 
 const LanguageChoiceScreen = () => {
 	const { completeLanguageChoice } = useAppState();

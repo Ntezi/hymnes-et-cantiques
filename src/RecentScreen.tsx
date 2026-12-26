@@ -53,7 +53,7 @@ const RecentScreen = ({ navigation }) => {
 		[recentSongIds, allSongs]
 	);
 	const resolveLanguageLabel = (languageCode: string, fallbackLabel: string) => {
-		if (languageCode === 'rw' || languageCode === 'fr' || languageCode === 'en' || languageCode === 'ee' || languageCode === 'de') {
+		if (languageCode === 'rw' || languageCode === 'fr' || languageCode === 'en' || languageCode === 'ee' || languageCode === 'de' || languageCode === 'sw') {
 			return t(`languages.${languageCode}`);
 		}
 		return fallbackLabel;

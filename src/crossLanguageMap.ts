@@ -6,6 +6,7 @@ type RawCrossLanguageEntry = {
 	en?: string;
 	ee?: string;
 	de?: string;
+	sw?: string;
 };
 
 const RAW_CROSS_LANGUAGE_MAP = require('./crossLanguageMap.json') as Record<string, RawCrossLanguageEntry>;
@@ -16,6 +17,7 @@ const COLLECTION_LANGUAGE_BY_ID: Record<string, LanguageCode> = {
 	'hymnes-en': 'en',
 	'hymnes-ee': 'ee',
 	'hymnes-de': 'de',
+	'hymnes-sw': 'sw',
 };
 
 const toUniqueSongIds = (songIds: string[]) =>
@@ -32,6 +34,7 @@ const buildCrossLanguageIndex = () => {
 			links.en || '',
 			links.ee || '',
 			links.de || '',
+			links.sw || '',
 		]);
 
 		groupSongIds.forEach((songId) => {

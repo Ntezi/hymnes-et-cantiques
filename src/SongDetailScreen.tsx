@@ -68,6 +68,12 @@ import {
 	saveLyricSyncOffset,
 } from './settings';
 import { HE_C_AUDIO } from '../audio';
+import ScoreView from './ScoreView';
+import { getScoreInfo, ScoresManifest } from './scores';
+import scoresManifest from './scoresManifest.json';
+
+// Lyrics vs notes choice survives moving between hymns in one session.
+let sessionShowScore = false;
 
 const SHOW_MELODY_PLAYBACK = true;
 // Auto-scroll stays off this long after the user scrolls by hand.
@@ -116,6 +122,7 @@ const SongDetailScreen = ({ route, navigation }) => {
 	const [isBuffering, setIsBuffering] = useState(false);
 	const [hasPlaybackStarted, setHasPlaybackStarted] = useState(false);
 	const [fontStep, setFontStep] = useState(getCachedLyricsFontStep());
+	const [showScore, setShowScoreState] = useState(sessionShowScore);
 	const audioOwnerId = useRef(`song-detail-${Math.random().toString(36).slice(2)}`).current;
 	const isMelodyLoadedRef = useRef(false);
 	const playbackEpochRef = useRef(0);
@@ -174,6 +181,19 @@ const SongDetailScreen = ({ route, navigation }) => {
 				.filter((song): song is AppSong => Boolean(song)),
 		[crossLanguageSongIds, allSongs]
 	);
+	const scoreInfo = useMemo(
+		() => getScoreInfo(scoresManifest as ScoresManifest, language_code, song_number),
+		[language_code, song_number]
+	);
+	const isScoreVisible = showScore && scoreInfo !== null;
+	const isScoreVisibleRef = useRef(isScoreVisible);
+	isScoreVisibleRef.current = isScoreVisible;
+	const toggleScore = () => {
+		const next = !showScore;
+		sessionShowScore = next;
+		setShowScoreState(next);
+		scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+	};
 	const lyricsFontSize = LYRICS_FONT_SIZES[fontStep];
 	const lyricFontStyles = useMemo(
 		() => ({
@@ -185,7 +205,7 @@ const SongDetailScreen = ({ route, navigation }) => {
 		[lyricsFontSize]
 	);
 	const resolveLanguageLabel = (languageCode: string, fallbackLabel: string) => {
-		if (languageCode === 'rw' || languageCode === 'fr' || languageCode === 'en' || languageCode === 'ee' || languageCode === 'de') {
+		if (languageCode === 'rw' || languageCode === 'fr' || languageCode === 'en' || languageCode === 'ee' || languageCode === 'de' || languageCode === 'sw') {
 			return t(`languages.${languageCode}`);
 		}
 		return fallbackLabel;
@@ -376,6 +396,10 @@ const SongDetailScreen = ({ route, navigation }) => {
 	useEffect(() => {
 		let lastLineKey: string | null = null;
 		const scrollToActiveLine = () => {
+			// The lyric line positions mean nothing while the sheet music is shown.
+			if (isScoreVisibleRef.current) {
+				return;
+			}
 			const event = hymnTiming?.events[karaokeStore.get()];
 			const activeLineKey = event ? buildLineKey(event[0], event[1]) : null;
 			if (activeLineKey === lastLineKey) {
@@ -825,19 +849,28 @@ const SongDetailScreen = ({ route, navigation }) => {
 								disabled: crossLanguageSongs.length === 0,
 								onPress: () => setIsLanguageSheetVisible(true),
 							})}
+							{scoreInfo
+								? renderActionChip({
+									key: 'notes',
+									icon: isScoreVisible ? 'document-text-outline' : 'musical-note-outline',
+									label: isScoreVisible ? t('songDetail.lyrics') : t('songDetail.notes'),
+									active: isScoreVisible,
+									onPress: toggleScore,
+								})
+								: null}
 							<View style={styles.actionDivider} />
 							{renderActionChip({
 								key: 'font-smaller',
 								textIcon: 'A−',
 								label: t('songDetail.fontSmaller'),
-								disabled: fontStep === 0,
+								disabled: isScoreVisible || fontStep === 0,
 								onPress: () => changeFontStep(-1),
 							})}
 							{renderActionChip({
 								key: 'font-larger',
 								textIcon: 'A+',
 								label: t('songDetail.fontLarger'),
-								disabled: fontStep === LYRICS_FONT_SIZES.length - 1,
+								disabled: isScoreVisible || fontStep === LYRICS_FONT_SIZES.length - 1,
 								onPress: () => changeFontStep(1),
 							})}
 						</View>
@@ -884,7 +917,7 @@ const SongDetailScreen = ({ route, navigation }) => {
 							versesWrapYRef.current = event.nativeEvent.layout.y;
 						}}
 					>
-					{lyricsBody}
+					{isScoreVisible && scoreInfo ? <ScoreView info={scoreInfo} /> : lyricsBody}
 					</View>
 
 				<View style={styles.sameMelodySection}>

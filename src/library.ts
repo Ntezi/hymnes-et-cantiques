@@ -3,9 +3,10 @@ import songsFrData from './songs_fr.json';
 import songsEnData from './songs_en.json';
 import songsEeData from './songs_ee.json';
 import songsDeData from './songs_de.json';
+import songsSwData from './songs_sw.json';
 
 export type SongTypeId = 'hymn' | 'praise' | 'worship' | 'chorus' | 'other';
-export type LanguageCode = 'rw' | 'ee' | 'en' | 'fr' | 'de' | 'multi';
+export type LanguageCode = 'rw' | 'ee' | 'en' | 'fr' | 'de' | 'sw' | 'multi';
 
 interface BaseSong {
 	song_number: number;
@@ -114,6 +115,15 @@ const hymnesDeSongs: AppSong[] = buildCollectionSongs(
 	'Deutsch'
 );
 
+const hymnesSwSongs: AppSong[] = buildCollectionSongs(
+	songsSwData as BaseSong[],
+	'hymnes-sw',
+	'Hymnes et Cantiques',
+	'Hymnes et Cantiques',
+	'sw',
+	'Kiswahili'
+);
+
 export const COLLECTION_CATALOG: CollectionItem[] = [
 	{
 		id: 'hymnes-rw',
@@ -164,6 +174,16 @@ export const COLLECTION_CATALOG: CollectionItem[] = [
 		language_label: 'Deutsch',
 		song_types: ['hymn'],
 		songs: hymnesDeSongs,
+	},
+	{
+		id: 'hymnes-sw',
+		name: 'Hymnes et Cantiques (SW)',
+		library_name: 'Hymnes et Cantiques',
+		description: 'Swahili edition (Kiswahili, East Africa)',
+		language_code: 'sw',
+		language_label: 'Kiswahili',
+		song_types: ['hymn'],
+		songs: hymnesSwSongs,
 	},
 ];
 

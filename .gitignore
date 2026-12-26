@@ -63,3 +63,6 @@ buck-out/
 .expo/*
 web-build/
 android/
+
+# Score images: rebuilt by scripts/scores/build-scores.py (131 MB), deployed with firebase
+web/scores/

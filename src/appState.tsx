@@ -7,7 +7,7 @@ import { DEFAULT_COLLECTION_ID, getCollections } from './library';
 const SELECTED_COLLECTION_KEY = 'app_selected_collection_id';
 const UI_LANGUAGE_KEY = 'app_ui_language';
 
-const SUPPORTED_UI_LANGUAGES = ['rw', 'fr', 'en', 'ee', 'de'] as const;
+const SUPPORTED_UI_LANGUAGES = ['rw', 'fr', 'en', 'ee', 'de', 'sw'] as const;
 export type UiLanguageCode = (typeof SUPPORTED_UI_LANGUAGES)[number];
 
 // Default hymn collection for each language offered by the first-run picker.
@@ -17,6 +17,7 @@ export const COLLECTION_BY_UI_LANGUAGE: Record<UiLanguageCode, string> = {
 	en: 'hymnes-en',
 	ee: 'hymnes-ee',
 	de: 'hymnes-de',
+	sw: 'hymnes-sw',
 };
 
 export const resolveDefaultUiLanguage = (): UiLanguageCode => {
@@ -32,6 +33,10 @@ export const resolveDefaultUiLanguage = (): UiLanguageCode => {
 	}
 	if (localeLanguage === 'de') {
 		return 'de';
+	}
+	// sw-KE, sw-TZ, sw-UG, sw-CD all reduce to languageCode 'sw'.
+	if (localeLanguage === 'sw') {
+		return 'sw';
 	}
 	return 'en';
 };
