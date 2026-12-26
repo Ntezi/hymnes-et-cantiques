@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const FR_URL = 'https://www.cantiquest.org/HeC-Paroles/HeC-001a271_Paroles.htm';
 const EN_URL = 'https://www.cantiquest.org/HeC-Paroles/ANO-HeC-Anglais.htm';
+const DE_URL = 'https://www.cantiquest.org/HeC-Paroles/ANO-HeC-Allemand.htm';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -248,9 +249,93 @@ const parseEnglishSongs = (html) => {
 	return songs.sort((a, b) => a.song_number - b.song_number);
 };
 
-const buildCrossLanguageMap = (rwSongs, frSongs, enSongs) => {
+const parseGermanSongs = (html) => {
+	// Headings read "Lied N° 12 : <French title>" (class Clustermoyen, sometimes Usuel); the page has no
+	// per-song German title, so the title is derived from the first verse line like the English edition.
+	const tokenRegex = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+	const songs = [];
+	let currentSong = null;
+	let currentVerseLines = [];
+	let inNote = false;
+	let match;
+
+	const flushVerse = () => {
+		if (!currentSong || currentVerseLines.length === 0) {
+			return;
+		}
+		const normalized = normalizeVerse(currentVerseLines);
+		if (normalized.length > 0) {
+			currentSong.verses.push(normalized);
+		}
+		currentVerseLines = [];
+	};
+
+	const flushSong = () => {
+		if (!currentSong) {
+			return;
+		}
+		flushVerse();
+		inNote = false;
+		if (currentSong.verses.length > 0) {
+			currentSong.title = deriveTitleFromVerses(currentSong.verses, `Lied ${currentSong.song_number}`);
+			songs.push(currentSong);
+		}
+		currentSong = null;
+	};
+
+	while ((match = tokenRegex.exec(html)) !== null) {
+		const text = cleanText(match[2]);
+
+		const headingMatch = text.match(/^Lied N°\s*(\d+)\b/i);
+		if (headingMatch) {
+			flushSong();
+			currentSong = {
+				song_number: Number.parseInt(headingMatch[1], 10),
+				title: '',
+				sub_title: 'Hymnes et Cantiques - Deutsche Übersetzung',
+				verses: [],
+			};
+			continue;
+		}
+
+		if (!currentSong || text.length === 0) {
+			continue;
+		}
+
+		// "(Melodie: Vgl. ...) (Text: Vgl. Lied N° 176)" cross-reference notes are not lyrics.
+		// The same goes for any parenthesised translator note ("(Text: ...)", "(entspricht Lied 196 ...)",
+		// "(Vgl. Psalm 1)") that opens a song before its first line of lyrics.
+		if (/^\(melodie\b/i.test(text)) {
+			continue;
+		}
+		if (inNote) {
+			inNote = !text.includes(')');
+			continue;
+		}
+		if (/^\(/.test(text) && !/^\(refrain/i.test(text) && currentSong.verses.length === 0 && currentVerseLines.length === 0) {
+			inNote = !text.includes(')');
+			continue;
+		}
+
+		// Verse numbers are followed by a run of spaces: "1             Wir nahn, o Gott, ..."
+		const verseStart = text.match(/^(\d+)\s+(.*)$/);
+		if (verseStart) {
+			flushVerse();
+			currentVerseLines.push(`${verseStart[1]}. ${verseStart[2]}`);
+			continue;
+		}
+
+		currentVerseLines.push(text.replace(/^\(Refrain:\)$/i, 'Refrain:'));
+	}
+
+	flushSong();
+	return songs.sort((a, b) => a.song_number - b.song_number);
+};
+
+const buildCrossLanguageMap = (rwSongs, frSongs, enSongs, deSongs) => {
 	const frByNumber = new Map(frSongs.map((song) => [song.song_number, song]));
 	const enByNumber = new Map(enSongs.map((song) => [song.song_number, song]));
+	const deByNumber = new Map(deSongs.map((song) => [song.song_number, song]));
 	const map = {};
 
 	rwSongs.forEach((song) => {
@@ -261,6 +346,10 @@ const buildCrossLanguageMap = (rwSongs, frSongs, enSongs) => {
 		}
 		if (enByNumber.has(number)) {
 			links.en = `hymnes-en:${number}`;
+		}
+
+		if (deByNumber.has(number)) {
+			links.de = `hymnes-de:${number}`;
 		}
 
 		// The Ewe edition (songs_ee.json) is maintained by hand and shares the numbering.
@@ -281,7 +370,7 @@ const writeJson = (fileName, data) => {
 };
 
 const main = async () => {
-	const [frResponse, enResponse] = await Promise.all([fetch(FR_URL), fetch(EN_URL)]);
+	const [frResponse, enResponse, deResponse] = await Promise.all([fetch(FR_URL), fetch(EN_URL), fetch(DE_URL)]);
 	if (!frResponse.ok) {
 		throw new Error(`Failed to fetch French source: ${frResponse.status} ${frResponse.statusText}`);
 	}
@@ -289,17 +378,24 @@ const main = async () => {
 		throw new Error(`Failed to fetch English source: ${enResponse.status} ${enResponse.statusText}`);
 	}
 
-	const [frHtml, enHtml] = await Promise.all([frResponse.text(), enResponse.text()]);
+	if (!deResponse.ok) {
+		throw new Error(`Failed to fetch German source: ${deResponse.status} ${deResponse.statusText}`);
+	}
+
+	const [frHtml, enHtml, deHtml] = await Promise.all([frResponse.text(), enResponse.text(), deResponse.text()]);
 	const rwSongs = JSON.parse(fs.readFileSync(path.join(srcDir, 'songs.json'), 'utf8'));
 	const frSongs = parseFrenchSongs(frHtml);
 	const enSongs = parseEnglishSongs(enHtml);
-	const crossLanguageMap = buildCrossLanguageMap(rwSongs, frSongs, enSongs);
+	const deSongs = parseGermanSongs(deHtml);
+	const crossLanguageMap = buildCrossLanguageMap(rwSongs, frSongs, enSongs, deSongs);
 
 	writeJson('songs_fr.json', frSongs);
 	writeJson('songs_en.json', enSongs);
+	writeJson('songs_de.json', deSongs);
 	writeJson('crossLanguageMap.json', crossLanguageMap);
 
 	console.log('French range:', frSongs[0]?.song_number, '-', frSongs[frSongs.length - 1]?.song_number);
+	console.log('German range:', deSongs[0]?.song_number, '-', deSongs[deSongs.length - 1]?.song_number);
 	console.log('English range:', enSongs[0]?.song_number, '-', enSongs[enSongs.length - 1]?.song_number);
 };
 
