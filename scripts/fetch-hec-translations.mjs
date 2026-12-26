@@ -289,6 +289,13 @@ const parseGermanSongs = (html) => {
 	while ((match = tokenRegex.exec(html)) !== null) {
 		const text = cleanText(match[2]);
 
+		// The page ends with a second title block and the book's table of contents ("Verzeichnis der
+		// Textanfänge"): it must not become part of the last verse of hymn 271.
+		if (currentSong && /^Deutsche Übersetzung des französischen/i.test(text)) {
+			flushSong();
+			break;
+		}
+
 		const headingMatch = text.match(/^Lied N°\s*(\d+)\b/i);
 		if (headingMatch) {
 			flushSong();
