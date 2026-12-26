@@ -63,8 +63,8 @@ const SearchScreen = ({ navigation }) => {
 	}, [navigation]);
 
 	const searchResults = useMemo<SearchResult<AppSong>[]>(
-		() => searchSongs(collectionSongs, search),
-		[collectionSongs, search]
+		() => searchSongs(collectionSongs, search, { german: selectedCollection?.language_code === 'de' }),
+		[collectionSongs, search, selectedCollection]
 	);
 	const filteredSongs = useMemo(() => searchResults.map(result => result.song), [searchResults]);
 

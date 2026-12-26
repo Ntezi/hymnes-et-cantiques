@@ -54,6 +54,7 @@ assert.deepEqual(searchSongs([mk(9, 'x', ['deviwo'])], 'ɖeviwo').length, 1);
 assert.equal(normalizeText('Größe Wärme Über'), 'große warme uber');
 assert.equal(foldText('große'), 'grosse');
 assert.equal(foldText('fuße'), foldText('fusse'));
+const G = { german: true };
 const de = [
 	mk(1, 'Wir loben Dich', ['Die Wärme Deiner Liebe\nFüße im Staub']),
 	mk(2, 'Große Gnade', ['Unfaßbare Liebesmacht']),
@@ -61,14 +62,19 @@ const de = [
 ];
 assert.deepEqual(searchSongs(de, 'warme').map(r => r.song.song_number), [1]);
 assert.deepEqual(searchSongs(de, 'wärme').map(r => r.song.song_number), [1]);
-assert.deepEqual(searchSongs(de, 'waerme').map(r => r.song.song_number), [1]);
+assert.deepEqual(searchSongs(de, 'waerme', G).map(r => r.song.song_number), [1]);
 assert.deepEqual(searchSongs(de, 'grosse').map(r => r.song.song_number), [2]);
 assert.deepEqual(searchSongs(de, 'große').map(r => r.song.song_number), [2]);
-assert.deepEqual(searchSongs(de, 'suesser').map(r => r.song.song_number), [3]);
+assert.deepEqual(searchSongs(de, 'suesser', G).map(r => r.song.song_number), [3]);
 assert.deepEqual(searchSongs(de, 'fuss').map(r => r.song.song_number).sort(), [1, 3]);
+// ae/oe/ue spellings are German-only: without the option 'waerme'/'suesser' find nothing, 'neue' does not match 'Neu'
+assert.deepEqual(searchSongs(de, 'waerme').map(r => r.song.song_number), []);
+assert.deepEqual(searchSongs(de, 'suesser').map(r => r.song.song_number), []);
+assert.deepEqual(searchSongs([mk(1, 'Neu', ['Süd'])], 'neue', G).length, 0);
+assert.equal(searchSongs([mk(1, 'Yesu', ['x'])], 'yesue').length, 0);
 // exact (ß typed) ranks before folded matches
 assert.deepEqual(searchSongs([mk(5, 'Fusse', ['x']), mk(6, 'Fuße', ['y'])], 'fuße').map(r => r.song.song_number), [6, 5]);
 // ... and lyrics hit shows the original line
-assert.equal(searchSongs(de, 'waerme')[0].snippet, 'Die Wärme Deiner Liebe');
+assert.equal(searchSongs(de, 'waerme', G)[0].snippet, 'Die Wärme Deiner Liebe');
 
 console.log('searchUtils tests passed');

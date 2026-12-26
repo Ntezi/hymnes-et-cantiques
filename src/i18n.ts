@@ -25,7 +25,7 @@ const resources = {
 				fr: 'French',
 				en: 'English',
 				ee: 'Ewe',
-					de: 'German',
+				de: 'German',
 			},
 			songTypes: {
 				hymn: 'Hymn',
