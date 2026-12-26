@@ -87,3 +87,14 @@ python3 -m venv /tmp/venv && /tmp/venv/bin/pip install pymupdf
 ```
 
 Output: `web/scores/<set>/NNN-P.jpg` (grayscale, 1000 px wide, JPEG q72; NNN = zero-padded hymn number, P = page from 1) and `src/scoresManifest.json` (`baseUrl` + page count per hymn per set). Expo web copies `web/` into `web-build/`, so Firebase serves `/scores/<set>/NNN-P.jpg` (cached one year, see `firebase.json`). Downloads are cached in `--pdf-dir`; PDFs are untrusted input, so use an isolated venv and `python -I`.
+
+### Notes-only scores (English and German)
+
+English and German have no engraved score of their own and must not show French words. `scripts/scores/build-notes-only.py` takes the engraved French per-hymn PDFs (LilyPond output) and removes, at the content-stream level, the French **lyric syllables** (Times regular), the **verse numbers** that sit on a lyric line, the **hyphen/extender line art** lying wholly inside a lyric band, and the French **hymn title** (first page, top 70 pt). Kept: the music, the large hymn number, tempo, dynamics, "Refrain", "Ralentir" etc., and the footer credits (author, composer, metre, "Mélodie : …" and the Cantiquest line; these credit people, so they are not removed, but the "Mélodie" line still names the French tune title). Volta-style "N." numbers that are not on a lyric line would be kept (none exist in the 271 PDFs).
+
+```
+/tmp/venv/bin/python -I scripts/scores/build-notes-only.py --pdf-dir /tmp/scores-pdf --only all --stats /tmp/notes-stats.jsonl
+# --pdf-dir holds fr/NNN.pdf (the files build-scores.py downloaded); --only accepts a comma list (merged into the manifest)
+```
+
+Per page the script fails loudly, leaves that hymn out of `src/scoresNotesManifest.json` and lists it at the end, if: the number of music glyph spans (Emmentaler/feta) changed, a Times regular span remains, or any other text character (per font and size) differs from what was predicted to go. The checks must not be loosened to make a page pass. Result of the last full run: 271 hymns, 354 pages, none left out, about 30 MB in `web/scores/fr-notes/` (French originals: about 43 MB). In the app `getScoreInfo` returns the notes-only pages for `en`/`de` when the hymn is in the notes manifest (with `lyricsBelow`: the edition's own verses are shown under the score and A−/A+ size them); otherwise they get the French score with the caption. Known cosmetic leftovers: the small brace that groups two lyric lines (e.g. 197, 270) stays between the staves.

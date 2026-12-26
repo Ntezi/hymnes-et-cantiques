@@ -201,6 +201,8 @@ const SongDetailScreen = ({ route, navigation }) => {
 		[language_code, song_number]
 	);
 	const isScoreVisible = showScore && scoreInfo !== null;
+	// A−/A+ size the verses; a plain score image has none, but a notes-only score shows the verses below it.
+	const fontButtonsLocked = isScoreVisible && !scoreInfo?.lyricsBelow;
 	const isScoreVisibleRef = useRef(isScoreVisible);
 	isScoreVisibleRef.current = isScoreVisible;
 	const toggleScore = () => {
@@ -878,14 +880,14 @@ const SongDetailScreen = ({ route, navigation }) => {
 								key: 'font-smaller',
 								textIcon: 'A−',
 								label: t('songDetail.fontSmaller'),
-								disabled: isScoreVisible || fontStep === 0,
+								disabled: fontButtonsLocked || fontStep === 0,
 								onPress: () => changeFontStep(-1),
 							})}
 							{renderActionChip({
 								key: 'font-larger',
 								textIcon: 'A+',
 								label: t('songDetail.fontLarger'),
-								disabled: isScoreVisible || fontStep === LYRICS_FONT_SIZES.length - 1,
+								disabled: fontButtonsLocked || fontStep === LYRICS_FONT_SIZES.length - 1,
 								onPress: () => changeFontStep(1),
 							})}
 						</View>

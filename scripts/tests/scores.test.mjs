@@ -27,8 +27,8 @@ assert.equal(getScoreInfo(manifest, 'rw', 7), null, 'no pages in rw set');
 assert.equal(getScoreInfo(manifest, 'sw', 'abc'), null);
 assert.equal(getScoreInfo(null, 'rw', 5), null);
 assert.equal(getScoreInfo({ baseUrl: 'x', sets: {} }, 'rw', 5), null);
-// TRIAL notes-only path: en/de get the French music without words plus their own verses below.
-const notes = { baseUrl: 'https://example.org/scores', sets: { 'fr-notes': { pages: { 7: 2 } } } };
+// Notes-only path: en/de get the French music without words plus their own verses below.
+const notes = { baseUrl: 'https://example.org/scores', sets: { 'fr-notes': { pages: { 7: 2, 8: 1 } } } };
 for (const l of ['en', 'de']) {
 	const info = getScoreInfo(manifest, l, 7, notes);
 	assert.equal(info.set, 'fr-notes', l);
@@ -41,6 +41,10 @@ for (const l of ['fr', 'rw', 'sw', 'ee']) {
 	const info = getScoreInfo(manifest, l, 7, notes);
 	assert.ok(info === null || (info.set !== 'fr-notes' && !info.lyricsBelow), l);
 }
+// other languages never get notes-only, even if the hymn is listed
+for (const l of ['it', 'es']) assert.equal(getScoreInfo(manifest, l, 7, notes).set, 'fr', l);
+// notes-only hymn without a French score page still resolves
+assert.equal(getScoreInfo(manifest, 'en', 8, notes).urls.length, 1);
 // hymn missing from the notes manifest falls back to the French score with caption
 assert.equal(getScoreInfo(manifest, 'de', 5, notes).set, 'fr');
 assert.equal(getScoreInfo(manifest, 'de', 5, notes).fromFrench, true);
