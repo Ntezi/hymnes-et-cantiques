@@ -70,8 +70,9 @@ import {
 } from './settings';
 import { HE_C_AUDIO } from '../audio';
 import ScoreView from './ScoreView';
-import { getScoreInfo, ScoresManifest } from './scores';
+import { getScoreInfo, NotesManifest, ScoresManifest } from './scores';
 import scoresManifest from './scoresManifest.json';
+import scoresNotesManifest from './scoresNotesManifest.json';
 
 // Lyrics vs notes choice survives moving between hymns in one session.
 let sessionShowScore = false;
@@ -189,7 +190,13 @@ const SongDetailScreen = ({ route, navigation }) => {
 			const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' && /^https?:/.test(window.location?.origin ?? '')
 				? window.location.origin
 				: null;
-			return getScoreInfo(webOrigin ? { ...manifest, baseUrl: `${webOrigin}/scores` } : manifest, language_code, song_number);
+			const notes = scoresNotesManifest as NotesManifest;
+			return getScoreInfo(
+				webOrigin ? { ...manifest, baseUrl: `${webOrigin}/scores` } : manifest,
+				language_code,
+				song_number,
+				webOrigin ? { ...notes, baseUrl: `${webOrigin}/scores` } : notes
+			);
 		},
 		[language_code, song_number]
 	);
@@ -925,7 +932,7 @@ const SongDetailScreen = ({ route, navigation }) => {
 							versesWrapYRef.current = event.nativeEvent.layout.y;
 						}}
 					>
-					{isScoreVisible && scoreInfo ? <ScoreView info={scoreInfo} /> : lyricsBody}
+					{isScoreVisible && scoreInfo ? <ScoreView info={scoreInfo} lyrics={lyricsBody} /> : lyricsBody}
 					</View>
 
 				<View style={styles.sameMelodySection}>

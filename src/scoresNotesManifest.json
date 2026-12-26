@@ -1,0 +1,14 @@
+{
+ "baseUrl": "https://hymnes-et-cantiques-app.web.app/scores",
+ "sets": {
+  "fr-notes": {
+   "pages": {
+    "1": 2,
+    "2": 2,
+    "100": 1,
+    "150": 1,
+    "203": 1
+   }
+  }
+ }
+}

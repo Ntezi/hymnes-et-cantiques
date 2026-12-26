@@ -63,7 +63,8 @@ const ScorePage = ({ uri, width }: { uri: string; width: number }) => {
 	);
 };
 
-const ScoreView = ({ info }: { info: ScoreInfo }) => {
+// When info.lyricsBelow is set the images are notes only, so the edition's own verses are passed in and shown below.
+const ScoreView = ({ info, lyrics }: { info: ScoreInfo; lyrics?: React.ReactNode }) => {
 	const { t } = useTranslation();
 	const { width: windowWidth } = useWindowDimensions();
 	const width = Math.min(MAX_SCORE_WIDTH, Math.max(200, windowWidth - SIDE_PADDING));
@@ -71,15 +72,18 @@ const ScoreView = ({ info }: { info: ScoreInfo }) => {
 	return (
 		<View style={styles.wrap}>
 			{info.fromFrench ? <Text style={styles.caption}>{t('songDetail.scoreFromFrench')}</Text> : null}
+			{info.lyricsBelow ? <Text style={styles.caption}>{t('songDetail.scoreNotesOnly')}</Text> : null}
 			{info.urls.map((uri) => (
 				<ScorePage key={uri} uri={uri} width={width} />
 			))}
+			{info.lyricsBelow && lyrics ? <View style={styles.lyricsBelow}>{lyrics}</View> : null}
 		</View>
 	);
 };
 
 const styles = StyleSheet.create({
 	wrap: { alignItems: 'center', paddingVertical: 8, gap: 12 },
+	lyricsBelow: { alignSelf: 'stretch', marginTop: 8 },
 	caption: { fontSize: 12, fontStyle: 'italic', color: '#6b6b6b', textAlign: 'center' },
 	loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
 	errorBox: {
