@@ -37,8 +37,17 @@ export const normalizeText = (value: string): string =>
 const EWE_FOLD: Record<string, string> = { 'ɖ': 'd', 'ɛ': 'e', 'ƒ': 'f', 'ɣ': 'g', 'ŋ': 'n', 'ɔ': 'o', 'ʋ': 'v' };
 const EWE_LETTERS = /[ɖɛƒɣŋɔʋ]/g;
 
+// German: normalizeText already turns ä ö ü into a o u (NFD), but ß has no decomposition and people on plain
+// keyboards type ae/oe/ue/ss. The folded pass therefore maps ß→ss and collapses ae/oe/ue to a/o/u on both the
+// query and the text ("Wärme", "Waerme" and "Warme" all meet; "Fuße"/"Fusse", "Süden"/"Sueden"), always ranked
+// after every exact match.
+const GERMAN_DIGRAPHS = /([aou])e/g;
+
 export const foldText = (normalized: string): string =>
-	normalized.replace(EWE_LETTERS, letter => EWE_FOLD[letter]);
+	normalized
+		.replace(EWE_LETTERS, letter => EWE_FOLD[letter])
+		.replace(/ß/g, 'ss')
+		.replace(GERMAN_DIGRAPHS, '$1');
 
 interface SongIndex {
 	title: string;
