@@ -70,9 +70,10 @@ import {
 } from './settings';
 import { HE_C_AUDIO } from '../audio';
 import ScoreView from './ScoreView';
-import { getScoreInfo, NotesManifest, ScoresManifest } from './scores';
+import { FullManifest, getScoreInfo, NotesManifest, ScoresManifest } from './scores';
 import scoresManifest from './scoresManifest.json';
 import scoresNotesManifest from './scoresNotesManifest.json';
+import scoresFullManifest from './scoresFullManifest.json';
 
 // Lyrics vs notes choice survives moving between hymns in one session.
 let sessionShowScore = false;
@@ -191,11 +192,13 @@ const SongDetailScreen = ({ route, navigation }) => {
 				? window.location.origin
 				: null;
 			const notes = scoresNotesManifest as NotesManifest;
+			const full = scoresFullManifest as FullManifest;
 			return getScoreInfo(
 				webOrigin ? { ...manifest, baseUrl: `${webOrigin}/scores` } : manifest,
 				language_code,
 				song_number,
-				webOrigin ? { ...notes, baseUrl: `${webOrigin}/scores` } : notes
+				webOrigin ? { ...notes, baseUrl: `${webOrigin}/scores` } : notes,
+				webOrigin ? { ...full, baseUrl: `${webOrigin}/scores` } : full
 			);
 		},
 		[language_code, song_number]

@@ -7,7 +7,7 @@ export interface ScoresManifest {
 }
 
 export interface ScoreInfo {
-	set: ScoreSet | NotesOnlySet;
+	set: ScoreSet | NotesOnlySet | FullSet;
 	// True when the edition has no score of its own and shows the French one.
 	fromFrench: boolean;
 	urls: string[];
@@ -22,6 +22,14 @@ export interface NotesManifest {
 	sets: Partial<Record<NotesOnlySet, { pages: Record<string, number> }>>;
 }
 export const NOTES_ONLY_LANGUAGES = ['en', 'de'];
+
+// Full scores: real score images with the edition's own words under the notes. Nothing else is shown with them.
+export type FullSet = 'en-full' | 'de-full';
+export interface FullManifest {
+	baseUrl: string;
+	sets: Partial<Record<FullSet, { pages: Record<string, number> }>>;
+}
+const FULL_SET_BY_LANGUAGE: Record<string, FullSet> = { en: 'en-full', de: 'de-full' };
 
 const pageUrls = (baseUrl: string, set: string, n: number, count: number): string[] => {
 	const base = baseUrl.replace(/\/+$/, '');
@@ -45,7 +53,8 @@ export const getScoreInfo = (
 	manifest: ScoresManifest | null | undefined,
 	languageCode: string,
 	songNumber: string | number,
-	notesManifest?: NotesManifest | null
+	notesManifest?: NotesManifest | null,
+	fullManifest?: FullManifest | null
 ): ScoreInfo | null => {
 	if (!manifest || !manifest.sets) {
 		return null;
@@ -53,6 +62,11 @@ export const getScoreInfo = (
 	const n = Number(songNumber);
 	if (!Number.isInteger(n) || n <= 0) {
 		return null;
+	}
+	const fullSet = FULL_SET_BY_LANGUAGE[languageCode];
+	const fullCount = fullSet ? fullManifest?.sets?.[fullSet]?.pages?.[String(n)] : undefined;
+	if (fullManifest && fullSet && fullCount && fullCount > 0) {
+		return { set: fullSet, fromFrench: false, lyricsBelow: false, urls: pageUrls(fullManifest.baseUrl, fullSet, n, fullCount) };
 	}
 	const notesCount = notesManifest?.sets?.['fr-notes']?.pages?.[String(n)];
 	if (notesManifest && notesCount && notesCount > 0 && NOTES_ONLY_LANGUAGES.includes(languageCode)) {
