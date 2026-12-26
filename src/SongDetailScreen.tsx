@@ -7,6 +7,7 @@ import {
 	TouchableOpacity,
 	useWindowDimensions,
 	InteractionManager,
+	Platform,
 	NativeScrollEvent,
 	NativeSyntheticEvent,
 } from 'react-native';
@@ -182,7 +183,14 @@ const SongDetailScreen = ({ route, navigation }) => {
 		[crossLanguageSongIds, allSongs]
 	);
 	const scoreInfo = useMemo(
-		() => getScoreInfo(scoresManifest as ScoresManifest, language_code, song_number),
+		() => {
+			const manifest = scoresManifest as ScoresManifest;
+			// On the web the score images are served next to the app, so a local build or preview finds its own copy.
+			const webOrigin = Platform.OS === 'web' && typeof window !== 'undefined' && /^https?:/.test(window.location?.origin ?? '')
+				? window.location.origin
+				: null;
+			return getScoreInfo(webOrigin ? { ...manifest, baseUrl: `${webOrigin}/scores` } : manifest, language_code, song_number);
+		},
 		[language_code, song_number]
 	);
 	const isScoreVisible = showScore && scoreInfo !== null;
