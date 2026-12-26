@@ -21,7 +21,7 @@ const LanguageSwitchSheet = ({
 }: LanguageSwitchSheetProps) => {
 	const { t } = useTranslation();
 	const resolveLanguageLabel = (languageCode: string, fallbackLabel: string) => {
-		if (languageCode === 'rw' || languageCode === 'fr' || languageCode === 'en' || languageCode === 'ee') {
+		if (languageCode === 'rw' || languageCode === 'fr' || languageCode === 'en' || languageCode === 'ee' || languageCode === 'de') {
 			return t(`languages.${languageCode}`);
 		}
 		return fallbackLabel;
