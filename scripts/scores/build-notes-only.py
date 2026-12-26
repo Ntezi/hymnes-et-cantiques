@@ -13,13 +13,15 @@ slurs that merely cross the band are never touched).
 
 The French hymn TITLE (first page only, top 70 pt: bold Century non-italic or bold Times < 12 pt, not a number;
 the text position is tracked in the content stream, Tm/Td) is removed too: the app header shows the title in the reader's language.
-The big hymn number, tempo, dynamics, "Refrain" etc. and the footer credits are kept.
+The footer credit block (authors, metre, "Mélodie : <French tune title>", Cantiquest line) is removed too
+(see footer_lines; --keep-credits keeps it). The big hymn number, tempo, dynamics, "Refrain" etc. are kept.
 
 Safety checks per page (the run fails loudly for that hymn otherwise; checks are never relaxed):
   - number of music-font glyph spans (Emmentaler*, feta*) is identical before/after;
   - no Times regular spans remain;
   - every other text character (per font + size) is identical before/after, except exactly the
-    lyric syllables, verse numbers and title that were predicted to go.
+    lyric syllables, verse numbers, title and footer lines that were predicted to go;
+  - no "cantiquest" / "Mélodie" text remains on a page that had a footer.
 A hymn with a failing page is skipped (no images, not in the manifest) and listed at the end.
 
 Usage (PDFs are untrusted: venv with pymupdf, isolated mode):
@@ -58,6 +60,37 @@ def is_title(s, page_no):
     t = s["text"].strip()
     return (page_no == 1 and (bold_century or bold_times) and s["bbox"][1] < 70
             and t != "" and not t.isdigit() and not VERSE_NO.match(t))
+
+
+def footer_lines(page):
+    """Footer credit block (author, composer, metre, "Melodie : <French tune title>", "Hymnes et Cantiques n°",
+    "mis en pdf par www.cantiquest.org"). Rule, proven on all 271 PDFs: the block is anchored on the one
+    CenturySchL-Roma span containing "cantiquest"; it is every CenturySchL-Roma span of the anchor's size on a
+    text line reached by walking upward from the anchor line while the gap between line tops is at most 3.0 x size (the block has one blank line before "Hymnes et Cantiques n°").
+    Returns a list of (y0, y1) line bands (top-down page coordinates); empty when the page has no anchor."""
+    S = list(spans(page))
+    anc = [s for s in S if "cantiquest" in s["text"] and s["font"].startswith("CenturySchL-Roma")]
+    if not anc:
+        return []
+    if len(anc) != 1:
+        raise SafetyFail("more than one cantiquest footer line")
+    sz = round(anc[0]["size"], 1)
+    same = [s for s in S if s["font"].startswith("CenturySchL-Roma") and round(s["size"], 1) == sz]
+    tops = sorted({round(s["bbox"][1], 1) for s in same}, reverse=True)
+    y = round(anc[0]["bbox"][1], 1)
+    block = [y]
+    for t in tops:
+        if t < y and y - t <= 3.0 * sz:
+            block.append(t); y = t
+    out = []
+    for t in block:
+        ln = [s for s in same if round(s["bbox"][1], 1) == t]
+        out.append((min(s["bbox"][1] for s in ln), max(s["bbox"][3] for s in ln)))
+    return out
+
+
+def is_footer(s, flines):
+    return s["font"].startswith("CenturySchL-Roma") and any(abs(s["bbox"][1] - a) < 0.05 and abs(s["bbox"][3] - b) < 0.05 for a, b in flines)
 
 
 def on_lyric_line(y_mid, bands):
@@ -125,7 +158,7 @@ def filter_stream(b, drop):  # drop(font, size, text, y)
     """Remove text-show operators (Tj TJ ' ") for which drop(font_name, size, text) is True.
     Everything else (paths, positions, other text) is copied byte for byte."""
     out, ops, i, font, size, removed = [], [], 0, None, 0.0, 0
-    ty = 0.0   # text line y (PDF user space, bottom-up) from Tm / Td
+    ty, tl = 0.0, 0.0   # text line y (PDF user space, bottom-up) from Tm / Td / TD / T*; tl = leading (TL)
     seg_start = 0   # start of the current operand run in b
     while i < len(b):
         m = TOKEN.match(b, i)
@@ -147,6 +180,11 @@ def filter_stream(b, drop):  # drop(font, size, text, y)
             ty = float(ops[-1][1])
         elif t in (b"Td", b"TD") and len(ops) >= 2:
             ty += float(ops[-1][1])
+            if t == b"TD": tl = -float(ops[-1][1])
+        elif t == b"TL" and ops:
+            tl = float(ops[-1][1])
+        elif t in (b"T*", b"'", b'"'):
+            ty -= tl                      # next line by the leading (T*, and ' / " before showing)
         if t == b"Tf" and len(ops) >= 2:
             font, size = ops[-2][1].decode("latin1")[1:], float(ops[-1][1])
         if t in (b"Tj", b"TJ", b"'", b'"') and drop(font, size, _text_of(ops), ty):
@@ -166,8 +204,9 @@ def _op_start(b, ops, seg_start, op_pos):
     return b.rindex(first, seg_start, op_pos) if first != b"]" else b.rindex(b"[", seg_start, op_pos)
 
 
-def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
+def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True, drop_footer=True):
     before = music_count(page)
+    flines = footer_lines(page) if drop_footer else []
     lyr = [s for s in spans(page) if is_lyric(s)]
     titles = [s for s in spans(page) if is_title(s, page_no)]
     bands = {}
@@ -175,12 +214,13 @@ def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
         x0, y0, x1, y1 = s["bbox"]
         b = bands.setdefault(round(y0), [x0, y0, x1, y1])
         b[0], b[1], b[2], b[3] = min(b[0], x0), min(b[1], y0), max(b[2], x1), max(b[3], y1)
-    expected = char_profile(page, lambda s: is_lyric(s) or is_title(s, page_no)
+    expected = char_profile(page, lambda s: is_lyric(s) or is_title(s, page_no) or is_footer(s, flines)
                             or (drop_verse_numbers and is_verse_no(s, bands)))
+    n_footer = sum(1 for s in spans(page) if is_footer(s, flines) and s["text"].strip())
     kept_vn = sum(1 for s in spans(page) if s['font'].startswith('CenturySchL-Bold') and 'Ital' not in s['font']
                   and s['size'] < 9 and VERSE_NO.match(s['text']) and not is_verse_no(s, bands))   # volta-like numbers kept
-    if not lyr and not titles and not any(t["font"].startswith("Aybabtu") for t in page.get_texttrace()) and not (drop_verse_numbers and any(is_verse_no(s, bands) for s in spans(page))):
-        return 0, 0, 0, kept_vn
+    if not lyr and not titles and not flines and not any(t["font"].startswith("Aybabtu") for t in page.get_texttrace()) and not (drop_verse_numbers and any(is_verse_no(s, bands) for s in spans(page))):
+        return 0, 0, 0, kept_vn, 0
     # Lyric braces: LilyPond's brace font (Aybabtu) draws the "}" grouping lyric lines. Removed only when every
     # such glyph lies inside the vertical extent of the lyric block (else the page fails).
     ay = [t for t in page.get_texttrace() if t["font"].startswith("Aybabtu")]
@@ -208,6 +248,8 @@ def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
                 return True                               # verse number on a lyric line (not a volta number)
         title_font = (base.startswith("CenturySchL-Bold") and "Ital" not in base) or \
                      (base.startswith("TimesNewRoman") and "Bold" in base and size < 12)
+        if base.startswith("CenturySchL-Roma") and any(a - 1 <= H - y <= b + 1 for a, b in flines):
+            return True                                   # footer credit line (verified afterwards)
         if page_no == 1 and title_font and y > H - 70 and not t.isdigit() and not VERSE_NO.match(t):
             return True                                   # French hymn title (verified afterwards)
         return False
@@ -237,7 +279,9 @@ def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
     if now != expected:
         diff = (now - expected) + (expected - now)
         raise SafetyFail(f"other text changed: {dict(list(diff.items())[:6])}")
-    return n_text, removed_paths, len(titles), kept_vn
+    if flines and any("cantiquest" in s["text"] or "Mélodie" in s["text"] for s in spans(page)):
+        raise SafetyFail("footer credits still present")
+    return n_text, removed_paths, len(titles), kept_vn, n_footer
 
 
 def main():
@@ -247,6 +291,7 @@ def main():
     ap.add_argument("--width", type=int, default=1000)
     ap.add_argument("--quality", type=int, default=72)
     ap.add_argument("--keep-verse-numbers", action="store_true")
+    ap.add_argument("--keep-credits", action="store_true", help="keep the footer credit block (default: removed)")
     ap.add_argument("--stats", help="write one JSON line per page here (QA)")
     a = ap.parse_args()
     import fitz
@@ -272,14 +317,14 @@ def main():
                     print(f"{n:03d}-{i}: no music on this page (verse text / credits only), dropped", flush=True)
                     dropped.append((n, i)); continue
                 j += 1
-                t, p, ti, kv = strip_lyrics(fitz, pg, i, not a.keep_verse_numbers)
+                t, p, ti, kv, nf = strip_lyrics(fitz, pg, i, not a.keep_verse_numbers, not a.keep_credits)
                 z = a.width / pg.rect.width
                 pix = pg.get_pixmap(matrix=fitz.Matrix(z, z), colorspace=fitz.csGRAY)
                 out = os.path.join(OUT, f"{n:03d}-{j}.jpg")
                 pix.save(out, jpg_quality=a.quality); written.append(out)
-                print(f"{n:03d}-{j}: removed {t} text ops, {p} vector paths, {ti} title spans, {kv} kept N. numbers -> {os.path.getsize(out)//1024} KB", flush=True)
+                print(f"{n:03d}-{j}: removed {t} text ops, {p} vector paths, {ti} title spans, {nf} footer spans, {kv} kept N. numbers -> {os.path.getsize(out)//1024} KB", flush=True)
                 if stats:
-                    stats.write(json.dumps({"hymn": n, "page": j, "src_page": i, "text": t, "paths": p, "title": ti, "kept_n": kv, "kb": os.path.getsize(out)//1024}) + "\n")
+                    stats.write(json.dumps({"hymn": n, "page": j, "src_page": i, "text": t, "paths": p, "title": ti, "footer": nf, "kept_n": kv, "kb": os.path.getsize(out)//1024}) + "\n")
             pages[str(n)] = j; doc.close()
             for f in glob_hymn(n):   # stale pages of an earlier run
                 if int(re.search(r"-(\d+)\.jpg$", f).group(1)) > j:
