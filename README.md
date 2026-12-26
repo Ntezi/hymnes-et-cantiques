@@ -78,12 +78,12 @@ To set up the application on your local machine, follow these steps:
 
 ## Scores
 
-The "Notes" (sheet music) view shows per-hymn page images for three editions: `fr`, `rw` (Kinyarwanda), `sw` (Swahili, East Africa). Sources are the A5 PDFs published by Cantiquest (`cantiquest.org/HeC.htm`, prefers the `-avecMusique` file) and Biblafrique (`biblafrique.org/Kinyarwanda`, `biblafrique.org/Swahili_est`).
+The "Notes" (sheet music) view shows per-hymn page images for four editions: `fr`, `rw` (Kinyarwanda), `sw` (Swahili, East Africa), `ee` (Ewe, Togo/Ghana). English and German show the French score (`fromFrench`). Sources are the A5 PDFs published by Cantiquest (`cantiquest.org/HeC.htm`, prefers the `-avecMusique` file) and Biblafrique (`biblafrique.org/Kinyarwanda`, `biblafrique.org/Swahili_est`, `biblafrique.org/Ewe`; the global `Recueil_*` PDFs and `-TdM` files are ignored).
 
 ```
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install pymupdf
 /tmp/venv/bin/python -I scripts/scores/build-scores.py --pdf-dir /tmp/scores-pdf   # all sets
-# options: --sets rw,fr,sw  --width 1000  --quality 72  --only 1,2,203
+# options: --sets rw,fr,sw,ee  --width 1000  --quality 72  --only 1,2,203
 ```
 
 Output: `web/scores/<set>/NNN-P.jpg` (grayscale, 1000 px wide, JPEG q72; NNN = zero-padded hymn number, P = page from 1) and `src/scoresManifest.json` (`baseUrl` + page count per hymn per set). Expo web copies `web/` into `web-build/`, so Firebase serves `/scores/<set>/NNN-P.jpg` (cached one year, see `firebase.json`). Downloads are cached in `--pdf-dir`; PDFs are untrusted input, so use an isolated venv and `python -I`.

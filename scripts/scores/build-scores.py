@@ -6,7 +6,7 @@ page to a grayscale JPEG and writes src/scoresManifest.json.
 
 Usage (PDFs are untrusted: use a venv with pymupdf, isolated mode, fresh download dir):
   python3 -m venv /tmp/venv && /tmp/venv/bin/pip install pymupdf
-  /tmp/venv/bin/python -I scripts/scores/build-scores.py --pdf-dir /tmp/scores-pdf [--sets rw,fr,sw] [--width 1000] [--quality 72]
+  /tmp/venv/bin/python -I scripts/scores/build-scores.py --pdf-dir /tmp/scores-pdf [--sets rw,fr,sw,ee] [--width 1000] [--quality 72]
 
 Output: web/scores/<set>/NNN-P.jpg (NNN = zero-padded hymn number, P = page from 1)
         src/scoresManifest.json
@@ -19,11 +19,13 @@ SETS = {
     "fr": "https://www.cantiquest.org/HeC.htm",
     "rw": "https://www.biblafrique.org/Kinyarwanda/Kinyarwanda.htm",
     "sw": "https://www.biblafrique.org/Swahili_est/Swahili_est.htm",
+    "ee": "https://www.biblafrique.org/Ewe/Ewe.htm",
 }
 BASE_URL = "https://hymnes-et-cantiques-app.web.app/scores"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "web", "scores")
 MANIFEST = os.path.join(ROOT, "src", "scoresManifest.json")
+# Per-hymn files only: the global "Recueil_*" PDFs and "-TdM" tables of contents never match.
 A5 = re.compile(r"(?:^|/)HeC_(\d{3})-(?!\d{3}_)(?!.*TdM).*_A5(-avecMusique)?\.pdf$")
 
 
@@ -67,7 +69,7 @@ def pick(set_id):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pdf-dir", required=True)
-    ap.add_argument("--sets", default="rw,fr,sw")
+    ap.add_argument("--sets", default="rw,fr,sw,ee")
     ap.add_argument("--width", type=int, default=1000)
     ap.add_argument("--quality", type=int, default=72)
     ap.add_argument("--only", help="comma list of hymn numbers (testing)")
