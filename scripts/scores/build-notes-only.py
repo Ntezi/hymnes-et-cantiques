@@ -33,7 +33,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "web", "scores", "fr-notes")
 MANIFEST = os.path.join(ROOT, "src", "scoresNotesManifest.json")
 BASE_URL = "https://hymnes-et-cantiques-app.web.app/scores"
-VERSE_NO = re.compile(r"^\s*\d+\.\s*$")
+# "1." or a stanza label such as "1-3.", "1&3.", "1 et 5."
+VERSE_NO = re.compile(r"^\s*\d+(?:\s*(?:-|\u2013|&|et|,)\s*\d+)*\.\s*$")
 
 
 def spans(page):
@@ -178,8 +179,18 @@ def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
                             or (drop_verse_numbers and is_verse_no(s, bands)))
     kept_vn = sum(1 for s in spans(page) if s['font'].startswith('CenturySchL-Bold') and 'Ital' not in s['font']
                   and s['size'] < 9 and VERSE_NO.match(s['text']) and not is_verse_no(s, bands))   # volta-like numbers kept
-    if not lyr and not titles and not (drop_verse_numbers and any(is_verse_no(s, bands) for s in spans(page))):
+    if not lyr and not titles and not any(t["font"].startswith("Aybabtu") for t in page.get_texttrace()) and not (drop_verse_numbers and any(is_verse_no(s, bands) for s in spans(page))):
         return 0, 0, 0, kept_vn
+    # Lyric braces: LilyPond's brace font (Aybabtu) draws the "}" grouping lyric lines. Removed only when every
+    # such glyph lies inside the vertical extent of the lyric block (else the page fails).
+    ay = [t for t in page.get_texttrace() if t["font"].startswith("Aybabtu")]
+    if ay:
+        if not bands:
+            raise SafetyFail("Aybabtu brace on a page without lyrics")
+        ly0 = min(b[1] for b in bands.values()) - 6; ly1 = max(b[3] for b in bands.values()) + 6
+        for t in ay:
+            if not (t["bbox"][1] >= ly0 and t["bbox"][3] <= ly1 and t["bbox"][0] > 40):
+                raise SafetyFail(f"Aybabtu glyph outside the lyric block: {t['bbox']}")
     # resource name -> base font
     names = {f[4]: f[3].split("+")[-1] for f in page.get_fonts(full=True)}
 
@@ -188,6 +199,8 @@ def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
     def drop(res, size, text, y):
         base = names.get(res, "")
         t = text.strip()
+        if base.startswith("Aybabtu"):
+            return True                                   # lyric brace
         if base.startswith("TimesNewRoman") and "Bold" not in base:
             return True                                   # lyric syllable
         if base.startswith("CenturySchL-Bold") and "Ital" not in base:
@@ -218,6 +231,8 @@ def strip_lyrics(fitz, page, page_no, drop_verse_numbers=True):
     left = [s["text"] for s in spans(page) if is_lyric(s)]
     if after != before or left:
         raise SafetyFail(f"music spans {before}->{after}, lyric left {left[:5]}")
+    if any(t["font"].startswith("Aybabtu") for t in page.get_texttrace()):
+        raise SafetyFail("lyric brace still present")
     now = char_profile(page)
     if now != expected:
         diff = (now - expected) + (expected - now)
@@ -246,12 +261,16 @@ def main():
         pages.clear()
     stats = open(a.stats, "w") if a.stats else None
     failed = {}
+    dropped = []
     for n in todo:
         written = []
         try:
             doc = fitz.open(os.path.join(a.pdf_dir, "fr", f"{n:03d}.pdf"))
-            j = 0   # output page number
+            j = 0   # output page number (music-less pages are dropped, the rest renumbered)
             for i, pg in enumerate(doc, 1):
+                if music_count(pg) == 0 and any(music_count(q) > 0 for q in doc):
+                    print(f"{n:03d}-{i}: no music on this page (verse text / credits only), dropped", flush=True)
+                    dropped.append((n, i)); continue
                 j += 1
                 t, p, ti, kv = strip_lyrics(fitz, pg, i, not a.keep_verse_numbers)
                 z = a.width / pg.rect.width
@@ -262,6 +281,9 @@ def main():
                 if stats:
                     stats.write(json.dumps({"hymn": n, "page": j, "src_page": i, "text": t, "paths": p, "title": ti, "kept_n": kv, "kb": os.path.getsize(out)//1024}) + "\n")
             pages[str(n)] = j; doc.close()
+            for f in glob_hymn(n):   # stale pages of an earlier run
+                if int(re.search(r"-(\d+)\.jpg$", f).group(1)) > j:
+                    os.remove(f)
         except (SafetyFail, Exception) as e:
             failed[n] = f"{type(e).__name__}: {e}"
             print(f"{n:03d}: FAILED, hymn left out: {failed[n]}", flush=True)
@@ -270,6 +292,7 @@ def main():
                 os.remove(f)
     man["sets"]["fr-notes"]["pages"] = dict(sorted(pages.items(), key=lambda kv: int(kv[0])))
     json.dump(man, open(MANIFEST, "w"), indent=1); open(MANIFEST, "a").write("\n")
+    print("dropped music-less pages:", dropped)
     print("manifest", MANIFEST, f"{len(pages)} hymns; failed: {sorted(failed)}")
     if stats:
         stats.close()
